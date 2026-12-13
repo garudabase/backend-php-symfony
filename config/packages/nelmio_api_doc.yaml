@@ -12,6 +12,8 @@ nelmio_api_doc:
                     bearerFormat: JWT
         security:
             - Bearer: []
+    html_config:
+        assets_mode: bundle
     areas:
         path_patterns:
             - ^/api(?!/doc)
