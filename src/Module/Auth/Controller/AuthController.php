@@ -6,11 +6,13 @@ namespace App\Module\Auth\Controller;
 
 use App\Core\Http\RequestIdContext;
 use App\Core\Security\SecretBox;
+use App\Module\Auth\DTO\ChangePasswordRequest;
 use App\Module\Auth\DTO\LoginRequest;
 use App\Module\Auth\DTO\PasswordResetConfirmRequest;
 use App\Module\Auth\DTO\PasswordResetRequest;
 use App\Module\Auth\DTO\RefreshTokenRequest;
 use App\Module\Auth\DTO\RegisterRequest;
+use App\Module\Auth\DTO\UpdateProfileRequest;
 use App\Module\Auth\DTO\VerifyEmailRequest;
 use App\Module\Auth\Entity\User;
 use App\Module\Auth\Service\AuthService;
@@ -178,11 +180,63 @@ final class AuthController extends AbstractController
         return $this->json([
             'id' => $user->getId()->toRfc4122(),
             'email' => $user->getEmail(),
+            'full_name' => $user->getFullName(),
             'status' => $user->getStatus(),
             'mfa_enabled' => $user->isMfaEnabled(),
             'roles' => $user->getRoles(),
             'permissions' => $user->getPermissionCodes(),
         ]);
+    }
+
+    #[OA\Patch(
+        summary: 'Update authenticated user profile',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Profile updated',
+                content: new OA\JsonContent(example: [
+                    'id' => '0193c5a0-1b2c-7d3e-8f4a-1234567890ab',
+                    'email' => 'user@garudabase.dev',
+                    'full_name' => 'Supardi',
+                    'status' => 'active',
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+            new OA\Response(response: 422, description: 'Validation failed'),
+        ],
+    )]
+    #[Route('/me', name: 'auth_update_me', methods: ['PATCH'])]
+    public function updateMe(
+        #[CurrentUser] User $user,
+        #[MapRequestPayload] UpdateProfileRequest $dto,
+    ): JsonResponse {
+        $this->authService->updateProfile($user, $dto->fullName);
+
+        return $this->json([
+            'id' => $user->getId()->toRfc4122(),
+            'email' => $user->getEmail(),
+            'full_name' => $user->getFullName(),
+            'status' => $user->getStatus(),
+        ]);
+    }
+
+    #[OA\Post(
+        summary: 'Change password for the authenticated user',
+        responses: [
+            new OA\Response(response: 204, description: 'Password changed'),
+            new OA\Response(response: 400, description: 'Current password is incorrect'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+            new OA\Response(response: 422, description: 'Validation failed'),
+        ],
+    )]
+    #[Route('/change-password', name: 'auth_change_password', methods: ['POST'])]
+    public function changePassword(
+        #[CurrentUser] User $user,
+        #[MapRequestPayload] ChangePasswordRequest $dto,
+    ): JsonResponse {
+        $this->authService->changePassword($user, $dto->currentPassword, $dto->newPassword);
+
+        return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 
     #[OA\Delete(

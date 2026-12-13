@@ -29,6 +29,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 180, unique: true)]
     private string $email;
 
+    #[ORM\Column(length: 120, nullable: true)]
+    private ?string $fullName = null;
+
     #[ORM\Column(length: 255)]
     private string $passwordHash = '';
 
@@ -88,6 +91,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getEmail(): string
     {
         return $this->email;
+    }
+
+    public function getFullName(): ?string
+    {
+        return $this->fullName;
+    }
+
+    public function setFullName(?string $fullName): void
+    {
+        $trimmed = null !== $fullName ? trim($fullName) : null;
+        $this->fullName = '' === $trimmed ? null : $trimmed;
+        $this->updatedAt = new \DateTimeImmutable();
     }
 
     public function getUserIdentifier(): string
@@ -265,6 +280,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function anonymize(string $randomPasswordHash): void
     {
         $this->email = sprintf('anonymized-%s@deleted.local', $this->id->toRfc4122());
+        $this->fullName = null;
         $this->passwordHash = $randomPasswordHash;
         $this->status = self::STATUS_SUSPENDED;
         $this->mfaEnabled = false;

@@ -96,11 +96,18 @@ final class SecurityAndAuthFlowTest extends WebTestCase
         self::assertNotEmpty($tokens['access_token']);
         self::assertNotEmpty($tokens['refresh_token']);
 
-        // 3. Access /me with Bearer token
+        // 3. Access /me & update profile with Bearer token
         $client->request('GET', '/api/v1/auth/me', [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseIsSuccessful();
+
+        $client->request('PATCH', '/api/v1/auth/me', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
+        ], json_encode(['fullName' => 'Supardi Enterprise'], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Supardi Enterprise', (string) $client->getResponse()->getContent());
 
         // 4. Access /roles without roles:read permission -> 403 Forbidden
         $client->request('GET', '/api/v1/roles', [], [], [
