@@ -109,8 +109,13 @@ final class SecurityAndAuthFlowTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Supardi Enterprise', (string) $client->getResponse()->getContent());
 
-        // 4. Access /roles without roles:read permission -> 403 Forbidden
+        // 4. Access /roles and /admin/users without permissions -> 403 Forbidden
         $client->request('GET', '/api/v1/roles', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $client->request('GET', '/api/v1/admin/users', [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);

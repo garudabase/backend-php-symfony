@@ -274,6 +274,40 @@ final readonly class AuthService
         ], 'info');
     }
 
+    public function adminResetMfa(User $target): void
+    {
+        $target->disableMfa();
+        $this->entityManager->flush();
+
+        $this->sessionManager->revokeAllUserSessions($target);
+        $this->auditLogger->logAudit('admin.user.mfa_reset', 'user', $target->getId()->toRfc4122());
+    }
+
+    public function adminForcePasswordReset(User $target): void
+    {
+        $randomHash = $this->passwordHasher->hashPassword($target, bin2hex(random_bytes(32)));
+        $target->setPasswordHash($randomHash);
+
+        $plainToken = bin2hex(random_bytes(32));
+        $expiresAt = (new \DateTimeImmutable())->modify(sprintf('+%d minutes', self::RESET_TTL_MINUTES));
+        $target->setPasswordResetToken(hash('sha256', $plainToken), $expiresAt);
+        $this->entityManager->flush();
+
+        $this->sessionManager->revokeAllUserSessions($target);
+
+        $this->sendMail(
+            $target->getEmail(),
+            'Admin initiated password reset — GarudaBase',
+            sprintf(
+                "An administrator has reset your password. Use this token within %d minutes to set a new password:\n\n%s",
+                self::RESET_TTL_MINUTES,
+                $plainToken,
+            ),
+        );
+
+        $this->auditLogger->logAudit('admin.user.force_password_reset', 'user', $target->getId()->toRfc4122());
+    }
+
     private function sendMail(string $to, string $subject, string $body): void
     {
         $message = (new Email())
