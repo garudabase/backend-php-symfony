@@ -47,6 +47,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lockedUntil = null;
 
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $emailVerifiedAt = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $emailVerificationTokenHash = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $passwordResetTokenHash = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $passwordResetExpiresAt = null;
+
     /** @var Collection<int, Role> */
     #[ORM\ManyToMany(targetEntity: Role::class)]
     #[ORM\JoinTable(name: 'user_roles')]
@@ -211,6 +223,43 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    public function isEmailVerified(): bool
+    {
+        return null !== $this->emailVerifiedAt;
+    }
+
+    public function setEmailVerificationTokenHash(?string $hash): void
+    {
+        $this->emailVerificationTokenHash = $hash;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function markEmailVerified(): void
+    {
+        $this->emailVerifiedAt = new \DateTimeImmutable();
+        $this->emailVerificationTokenHash = null;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function setPasswordResetToken(string $hash, \DateTimeImmutable $expiresAt): void
+    {
+        $this->passwordResetTokenHash = $hash;
+        $this->passwordResetExpiresAt = $expiresAt;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function clearPasswordResetToken(): void
+    {
+        $this->passwordResetTokenHash = null;
+        $this->passwordResetExpiresAt = null;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function isPasswordResetTokenExpired(\DateTimeImmutable $now = new \DateTimeImmutable()): bool
+    {
+        return null === $this->passwordResetExpiresAt || $this->passwordResetExpiresAt <= $now;
     }
 
     public function eraseCredentials(): void

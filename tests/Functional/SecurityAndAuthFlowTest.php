@@ -126,5 +126,18 @@ final class SecurityAndAuthFlowTest extends WebTestCase
             'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        // 8. Password reset request always returns 202 (prevents user enumeration)
+        $client->request('POST', '/api/v1/auth/password-reset/request', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'email' => 'nonexistent@garudabase.dev',
+        ], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+
+        // 9. Invalid email verification token returns 400 with localized error_code
+        $client->request('POST', '/api/v1/auth/verify-email', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT_LANGUAGE' => 'id',
+        ], json_encode(['token' => 'invalid-token'], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 }

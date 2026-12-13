@@ -11,15 +11,20 @@ use App\Module\Session\Entity\UserSession;
 use App\Module\Session\Service\SessionManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\LockedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class AuthService
 {
     private const int MAX_FAILED_ATTEMPTS = 5;
     private const int LOCK_MINUTES = 15;
+    private const int RESET_TTL_MINUTES = 30;
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -29,6 +34,9 @@ final readonly class AuthService
         private MfaService $mfaService,
         private AuditLogger $auditLogger,
         private RequestIdContext $requestContext,
+        private MailerInterface $mailer,
+        #[Autowire(env: 'MAILER_FROM')]
+        private string $mailerFrom,
     ) {
     }
 
@@ -43,8 +51,17 @@ final readonly class AuthService
         $user = new User($normalizedEmail);
         $user->setPasswordHash($this->passwordHasher->hashPassword($user, $password));
 
+        $verificationToken = bin2hex(random_bytes(32));
+        $user->setEmailVerificationTokenHash(hash('sha256', $verificationToken));
+
         $this->entityManager->persist($user);
         $this->entityManager->flush();
+
+        $this->sendMail(
+            $user->getEmail(),
+            'Verify your GarudaBase account',
+            sprintf("Your email verification token is:\n\n%s", $verificationToken),
+        );
 
         $this->auditLogger->logAudit('auth.user.registered', 'user', $user->getId()->toRfc4122());
 
@@ -156,6 +173,77 @@ final readonly class AuthService
         if ($session instanceof UserSession) {
             $this->sessionManager->revokeSession($session);
         }
+    }
+
+    public function verifyEmail(string $token): void
+    {
+        $hash = hash('sha256', $token);
+        /** @var User|null $user */
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['emailVerificationTokenHash' => $hash]);
+        if (null === $user) {
+            throw new BadRequestHttpException('auth.verification_token_invalid');
+        }
+
+        $user->markEmailVerified();
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('auth.email.verified', 'user', $user->getId()->toRfc4122());
+    }
+
+    public function requestPasswordReset(string $email): void
+    {
+        $normalizedEmail = strtolower(trim($email));
+        /** @var User|null $user */
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $normalizedEmail]);
+        if (null === $user) {
+            return;
+        }
+
+        $plainToken = bin2hex(random_bytes(32));
+        $expiresAt = (new \DateTimeImmutable())->modify(sprintf('+%d minutes', self::RESET_TTL_MINUTES));
+        $user->setPasswordResetToken(hash('sha256', $plainToken), $expiresAt);
+        $this->entityManager->flush();
+
+        $this->sendMail(
+            $user->getEmail(),
+            'Reset your GarudaBase password',
+            sprintf("Your password reset token (valid for %d minutes):\n\n%s", self::RESET_TTL_MINUTES, $plainToken),
+        );
+
+        $this->auditLogger->logSecurity('auth.password_reset.requested', 'sent', [
+            'user_id' => $user->getId()->toRfc4122(),
+        ], 'info');
+    }
+
+    public function confirmPasswordReset(string $token, string $newPassword): void
+    {
+        $hash = hash('sha256', $token);
+        /** @var User|null $user */
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['passwordResetTokenHash' => $hash]);
+        if (null === $user || $user->isPasswordResetTokenExpired()) {
+            throw new BadRequestHttpException('auth.reset_token_invalid');
+        }
+
+        $user->setPasswordHash($this->passwordHasher->hashPassword($user, $newPassword));
+        $user->clearPasswordResetToken();
+        $user->resetFailedLoginAttempts();
+        $this->entityManager->flush();
+
+        $this->sessionManager->revokeAllUserSessions($user);
+        $this->auditLogger->logSecurity('auth.password_reset.completed', 'success', [
+            'user_id' => $user->getId()->toRfc4122(),
+        ], 'info');
+    }
+
+    private function sendMail(string $to, string $subject, string $body): void
+    {
+        $message = (new Email())
+            ->from($this->mailerFrom)
+            ->to($to)
+            ->subject($subject)
+            ->text($body);
+
+        $this->mailer->send($message);
     }
 
     private function issueAccessToken(User $user, UserSession $session): string

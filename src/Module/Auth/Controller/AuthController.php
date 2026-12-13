@@ -6,8 +6,11 @@ namespace App\Module\Auth\Controller;
 
 use App\Core\Http\RequestIdContext;
 use App\Module\Auth\DTO\LoginRequest;
+use App\Module\Auth\DTO\PasswordResetConfirmRequest;
+use App\Module\Auth\DTO\PasswordResetRequest;
 use App\Module\Auth\DTO\RefreshTokenRequest;
 use App\Module\Auth\DTO\RegisterRequest;
+use App\Module\Auth\DTO\VerifyEmailRequest;
 use App\Module\Auth\Entity\User;
 use App\Module\Auth\Service\AuthService;
 use App\Module\Auth\Service\MfaService;
@@ -239,5 +242,61 @@ final class AuthController extends AbstractController
         }
 
         return $this->json(['verified' => true]);
+    }
+
+    #[OA\Post(
+        summary: 'Verify user email address using verification token',
+        security: [],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Email verified',
+                content: new OA\JsonContent(example: ['verified' => true]),
+            ),
+            new OA\Response(response: 400, description: 'Invalid verification token'),
+        ],
+    )]
+    #[Route('/verify-email', name: 'auth_verify_email', methods: ['POST'])]
+    public function verifyEmail(#[MapRequestPayload] VerifyEmailRequest $dto): JsonResponse
+    {
+        $this->authService->verifyEmail($dto->token);
+
+        return $this->json(['verified' => true]);
+    }
+
+    #[OA\Post(
+        summary: 'Request a password reset email (always returns 202 to prevent user enumeration)',
+        security: [],
+        responses: [
+            new OA\Response(
+                response: 202,
+                description: 'Accepted',
+                content: new OA\JsonContent(example: ['accepted' => true]),
+            ),
+        ],
+    )]
+    #[Route('/password-reset/request', name: 'auth_password_reset_request', methods: ['POST'])]
+    public function requestPasswordReset(#[MapRequestPayload] PasswordResetRequest $dto): JsonResponse
+    {
+        $this->authService->requestPasswordReset($dto->email);
+
+        return $this->json(['accepted' => true], Response::HTTP_ACCEPTED);
+    }
+
+    #[OA\Post(
+        summary: 'Confirm password reset and revoke all active sessions',
+        security: [],
+        responses: [
+            new OA\Response(response: 204, description: 'Password reset completed'),
+            new OA\Response(response: 400, description: 'Invalid or expired reset token'),
+            new OA\Response(response: 422, description: 'Validation failed'),
+        ],
+    )]
+    #[Route('/password-reset/confirm', name: 'auth_password_reset_confirm', methods: ['POST'])]
+    public function confirmPasswordReset(#[MapRequestPayload] PasswordResetConfirmRequest $dto): JsonResponse
+    {
+        $this->authService->confirmPasswordReset($dto->token, $dto->newPassword);
+
+        return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 }
