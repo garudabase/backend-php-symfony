@@ -1,4 +1,4 @@
-FROM php:8.4-cli-alpine AS dev
+FROM php:8.6-cli-alpine AS dev
 
 RUN apk add --no-cache \
         postgresql-dev \
