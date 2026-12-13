@@ -144,6 +144,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->updatedAt = new \DateTimeImmutable();
     }
 
+    public function disableMfa(): void
+    {
+        $this->mfaSecret = null;
+        $this->mfaEnabled = false;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
     public function getMfaSecret(): ?string
     {
         return $this->mfaSecret;
