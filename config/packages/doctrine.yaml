@@ -18,6 +18,18 @@ doctrine:
             App:
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
+            Auth:
+                dir: '%kernel.project_dir%/src/Module/Auth/Entity'
+                prefix: 'App\Module\Auth\Entity'
+            AccessControl:
+                dir: '%kernel.project_dir%/src/Module/AccessControl/Entity'
+                prefix: 'App\Module\AccessControl\Entity'
+            Session:
+                dir: '%kernel.project_dir%/src/Module/Session/Entity'
+                prefix: 'App\Module\Session\Entity'
+            AuditLog:
+                dir: '%kernel.project_dir%/src/Module/AuditLog/Entity'
+                prefix: 'App\Module\AuditLog\Entity'
 
 when@test:
     doctrine:

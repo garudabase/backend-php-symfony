@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Predis\ClientInterface;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+final class SecurityAndAuthFlowTest extends WebTestCase
+{
+    public function testHealthAndSecurityHeaders(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/health/ready');
+
+        self::assertResponseIsSuccessful();
+        $response = $client->getResponse();
+        self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        self::assertSame('DENY', $response->headers->get('X-Frame-Options'));
+        self::assertNotEmpty($response->headers->get('X-Request-Id'));
+    }
+
+    public function testUnauthenticatedRequestReturnsProblemJson(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/api/v1/auth/me');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        self::assertSame('application/problem+json', $client->getResponse()->headers->get('Content-Type'));
+    }
+
+    public function testFullAuthRbacAndRefreshReuseRevocationFlow(): void
+    {
+        $client = static::createClient();
+        $container = static::getContainer();
+
+        /** @var EntityManagerInterface $em */
+        $em = $container->get(EntityManagerInterface::class);
+        $em->getConnection()->executeStatement('TRUNCATE TABLE user_sessions, user_roles, role_permissions, users, roles, permissions, audit_logs CASCADE');
+
+        /** @var ClientInterface $redis */
+        $redis = $container->get(ClientInterface::class);
+        $redis->flushdb();
+
+        $email = 'enterprise@garudabase.dev';
+        $password = 'EnterprisePass123!';
+
+        // 1. Register
+        $client->request('POST', '/api/v1/auth/register', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'email' => $email,
+            'password' => $password,
+        ], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        // 2. Login
+        $client->request('POST', '/api/v1/auth/login', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'email' => $email,
+            'password' => $password,
+        ], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+
+        /** @var array{access_token: string, refresh_token: string, session_id: string} $tokens */
+        $tokens = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertNotEmpty($tokens['access_token']);
+        self::assertNotEmpty($tokens['refresh_token']);
+
+        // 3. Access /me with Bearer token
+        $client->request('GET', '/api/v1/auth/me', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+        ]);
+        self::assertResponseIsSuccessful();
+
+        // 4. Access /roles without roles:read permission -> 403 Forbidden
+        $client->request('GET', '/api/v1/roles', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        // 5. Refresh token rotation
+        $oldRefreshToken = $tokens['refresh_token'];
+        $client->request('POST', '/api/v1/auth/refresh', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'refreshToken' => $oldRefreshToken,
+        ], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+
+        // 6. Reuse old refresh token -> 401 & immediate session revocation
+        $client->request('POST', '/api/v1/auth/refresh', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'refreshToken' => $oldRefreshToken,
+        ], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        // 7. Old access token must now be rejected because session was revoked in Redis
+        $client->request('GET', '/api/v1/auth/me', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+}
