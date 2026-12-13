@@ -2121,6 +2121,710 @@
                 },
                 "additionalProperties": false
             },
+            "flysystem": {
+                "$ref": "#/$defs/types/object_null_or_true",
+                "properties": {
+                    "storages": {
+                        "$ref": "#/$defs/types/object_null_or_true",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/object_null_or_true",
+                            "properties": {
+                                "adapter": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "description": "DEPRECATED: Use the new config format instead (e.g. \"local:\" instead of \"adapter: local\")"
+                                },
+                                "options": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/types/array_null_or_true",
+                                            "items": {
+                                                "$ref": "#/$defs/types/variable"
+                                            }
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/variable"
+                                            }
+                                        }
+                                    ],
+                                    "description": "DEPRECATED: Use the new config format instead"
+                                },
+                                "asyncaws": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The AsyncAws S3 client service name"
+                                        },
+                                        "bucket": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The name of the AWS S3 bucket"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all object keys"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "aws": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The AWS S3 client service name"
+                                        },
+                                        "bucket": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The name of the AWS S3 bucket"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all object keys"
+                                        },
+                                        "options": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null_or_true",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                }
+                                            ],
+                                            "description": "Additional AWS S3 request options"
+                                        },
+                                        "streamReads": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": true,
+                                            "description": "Whether to use streaming for file reads"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "azure": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The Azure Blob Storage client service name"
+                                        },
+                                        "container": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The name of the Azure Blob Storage container"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all blob names"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "ftp": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "host": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "FTP host"
+                                        },
+                                        "username": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "FTP username"
+                                        },
+                                        "password": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "FTP password"
+                                        },
+                                        "port": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 21,
+                                            "description": "FTP port number"
+                                        },
+                                        "root": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "FTP root directory"
+                                        },
+                                        "passive": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": true,
+                                            "description": "Use passive mode"
+                                        },
+                                        "ssl": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Use SSL/TLS encryption"
+                                        },
+                                        "timeout": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 90,
+                                            "description": "Connection timeout in seconds"
+                                        },
+                                        "ignore_passive_address": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Ignore passive address"
+                                        },
+                                        "utf8": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Enable UTF8 mode"
+                                        },
+                                        "transfer_mode": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Transfer mode (FTP_ASCII or FTP_BINARY constant on ftp extension)"
+                                        },
+                                        "system_type": {
+                                            "anyOf": [
+                                                {
+                                                    "enum": [
+                                                        null,
+                                                        "windows",
+                                                        "unix"
+                                                    ]
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/param"
+                                                }
+                                            ],
+                                            "default": null,
+                                            "description": "FTP system type"
+                                        },
+                                        "timestamps_on_unix_listings_enabled": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Enable timestamps on Unix listings"
+                                        },
+                                        "recurse_manually": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": true,
+                                            "description": "Recurse directories manually"
+                                        },
+                                        "use_raw_list_options": {
+                                            "$ref": "#/$defs/types/boolean_null",
+                                            "default": null,
+                                            "description": "Use raw list options"
+                                        },
+                                        "connectivityChecker": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Connectivity checker service name"
+                                        },
+                                        "permissions": {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "properties": {
+                                                "file": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 420,
+                                                            "description": "Public file permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 384,
+                                                            "description": "Private file permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 420,
+                                                        "private": 384
+                                                    },
+                                                    "description": "File permissions"
+                                                },
+                                                "dir": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 493,
+                                                            "description": "Public directory permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 448,
+                                                            "description": "Private directory permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 493,
+                                                        "private": 448
+                                                    },
+                                                    "description": "Directory permissions"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "default": {
+                                                "file": {
+                                                    "public": 420,
+                                                    "private": 384
+                                                },
+                                                "dir": {
+                                                    "public": 493,
+                                                    "private": 448
+                                                }
+                                            },
+                                            "description": "Unix permissions configuration for files and directories"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "gcloud": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The Google Cloud Storage client service name"
+                                        },
+                                        "bucket": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The name of the Google Cloud Storage bucket"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all object keys"
+                                        },
+                                        "visibility_handler": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Optional visibility handler service name"
+                                        },
+                                        "streamReads": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Whether to use streaming for file reads"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "gridfs": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "bucket": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "GridFS bucket service name (if using an existing bucket service)"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all file names"
+                                        },
+                                        "database": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "MongoDB database name"
+                                        },
+                                        "doctrine_connection": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "Doctrine MongoDB connection name (mutually exclusive with mongodb_uri)"
+                                        },
+                                        "mongodb_uri": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "MongoDB connection URI (mutually exclusive with doctrine_connection)"
+                                        },
+                                        "mongodb_uri_options": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null_or_true",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                }
+                                            ],
+                                            "description": "MongoDB URI options"
+                                        },
+                                        "mongodb_driver_options": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null_or_true",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                }
+                                            ],
+                                            "description": "MongoDB driver options"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "lazy": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "source": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The service name of the storage to use at runtime"
+                                        }
+                                    },
+                                    "additionalProperties": false,
+                                    "description": "Lazy adapter for runtime storage selection"
+                                },
+                                "local": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "directory": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "Directory path for local storage"
+                                        },
+                                        "lock": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 0,
+                                            "description": "Lock flags for file operations"
+                                        },
+                                        "skip_links": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Whether to skip symbolic links"
+                                        },
+                                        "lazy_root_creation": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Whether to create the root directory lazily"
+                                        },
+                                        "permissions": {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "properties": {
+                                                "file": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 420,
+                                                            "description": "Public file permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 384,
+                                                            "description": "Private file permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 420,
+                                                        "private": 384
+                                                    },
+                                                    "description": "File permissions"
+                                                },
+                                                "dir": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 493,
+                                                            "description": "Public directory permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 448,
+                                                            "description": "Private directory permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 493,
+                                                        "private": 448
+                                                    },
+                                                    "description": "Directory permissions"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "default": {
+                                                "file": {
+                                                    "public": 420,
+                                                    "private": 384
+                                                },
+                                                "dir": {
+                                                    "public": 493,
+                                                    "private": 448
+                                                }
+                                            },
+                                            "description": "Unix permissions configuration for files and directories"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "memory": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "description": "In-memory adapter for testing (no configuration options)"
+                                },
+                                "sftp": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "host": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "SFTP host"
+                                        },
+                                        "username": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "SFTP username"
+                                        },
+                                        "password": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "SFTP password (optional if using private key)"
+                                        },
+                                        "privateKey": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Path to private key file or private key content"
+                                        },
+                                        "passphrase": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Private key passphrase"
+                                        },
+                                        "port": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 22,
+                                            "description": "SFTP port number"
+                                        },
+                                        "timeout": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 90,
+                                            "description": "Connection timeout in seconds"
+                                        },
+                                        "hostFingerprint": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Host fingerprint for verification"
+                                        },
+                                        "connectivityChecker": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Connectivity checker service name"
+                                        },
+                                        "preferredAlgorithms": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null_or_true",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/variable"
+                                                    }
+                                                }
+                                            ],
+                                            "description": "Preferred algorithms for the SSH connection"
+                                        },
+                                        "root": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "SFTP root directory"
+                                        },
+                                        "permissions": {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "properties": {
+                                                "file": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 420,
+                                                            "description": "Public file permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 384,
+                                                            "description": "Private file permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 420,
+                                                        "private": 384
+                                                    },
+                                                    "description": "File permissions"
+                                                },
+                                                "dir": {
+                                                    "$ref": "#/$defs/types/object_null_or_true",
+                                                    "properties": {
+                                                        "public": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 493,
+                                                            "description": "Public directory permissions"
+                                                        },
+                                                        "private": {
+                                                            "$ref": "#/$defs/types/integer",
+                                                            "default": 448,
+                                                            "description": "Private directory permissions"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "default": {
+                                                        "public": 493,
+                                                        "private": 448
+                                                    },
+                                                    "description": "Directory permissions"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "default": {
+                                                "file": {
+                                                    "public": 420,
+                                                    "private": 384
+                                                },
+                                                "dir": {
+                                                    "public": 493,
+                                                    "private": 448
+                                                }
+                                            },
+                                            "description": "Unix permissions configuration for files and directories"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "webdav": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The WebDAV client service name"
+                                        },
+                                        "prefix": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "Optional path prefix to prepend to all paths"
+                                        },
+                                        "visibility_handling": {
+                                            "anyOf": [
+                                                {
+                                                    "enum": [
+                                                        "throw",
+                                                        "ignore"
+                                                    ]
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/param"
+                                                }
+                                            ],
+                                            "default": "throw",
+                                            "description": "How to handle visibility operations"
+                                        },
+                                        "manual_copy": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Whether to handle copy operations manually"
+                                        },
+                                        "manual_move": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Whether to handle move operations manually"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "bunnycdn": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "client": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "The BunnyCDN client service name"
+                                        },
+                                        "pull_zone": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "",
+                                            "description": "The BunnyCDN pull zone name"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "service": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "description": "Reference to a custom adapter service (alternative to registered adapter types)"
+                                },
+                                "visibility": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Default visibility for files"
+                                },
+                                "directory_visibility": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Default visibility for directories"
+                                },
+                                "retain_visibility": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Keeps the original file visibility (public/private) when copying or moving."
+                                },
+                                "case_sensitive": {
+                                    "$ref": "#/$defs/types/boolean",
+                                    "default": true,
+                                    "deprecated": true,
+                                    "description": "Deprecated since league/flysystem-bundle 3.5: The \"case_sensitive\" option is deprecated and will be removed in 4.0."
+                                },
+                                "disable_asserts": {
+                                    "$ref": "#/$defs/types/boolean",
+                                    "default": false,
+                                    "deprecated": true,
+                                    "description": "Deprecated since league/flysystem-bundle 3.5: The \"disable_asserts\" option is deprecated and will be removed in 4.0."
+                                },
+                                "public_url": {
+                                    "$ref": "#/$defs/types/variable",
+                                    "description": "For adapter that do not provide public URLs or override adapter capabilities, a base URL can be configured in the main Filesystem configuration"
+                                },
+                                "path_normalizer": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Path normalizer service name (should implement League\\Flysystem\\PathNormalizer)"
+                                },
+                                "public_url_generator": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "For adapter that do not provide public URLs or override adapter capabilities and public_url option, a public URL generator service name can be configured in the main Filesystem configuration (should implement League\\Flysystem\\UrlGeneration\\PublicUrlGenerator)"
+                                },
+                                "temporary_url_generator": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "For adapter that do not provide public URLs or override adapter capabilities, a temporary URL generator service name can be configured in the main Filesystem configuration (should implement League\\Flysystem\\UrlGeneration\\TemporaryUrlGenerator)"
+                                },
+                                "read_only": {
+                                    "$ref": "#/$defs/types/boolean",
+                                    "default": false,
+                                    "description": "Converts a file system to read-only"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "patternProperties": {
+                    "^storage$": {
+                        "$ref": "#/$defs/types/variable"
+                    }
+                },
+                "additionalProperties": false
+            },
             "framework": {
                 "$ref": "#/$defs/types/object_null_or_true",
                 "properties": {
@@ -11993,6 +12697,9 @@
         "doctrine_migrations": {
             "$ref": "#/$defs/nodes/doctrine_migrations"
         },
+        "flysystem": {
+            "$ref": "#/$defs/nodes/flysystem"
+        },
         "framework": {
             "$ref": "#/$defs/nodes/framework"
         },
@@ -12066,6 +12773,9 @@
                 },
                 "doctrine_migrations": {
                     "$ref": "#/$defs/nodes/doctrine_migrations"
+                },
+                "flysystem": {
+                    "$ref": "#/$defs/nodes/flysystem"
                 },
                 "framework": {
                     "$ref": "#/$defs/nodes/framework"

@@ -32,6 +32,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 120, nullable: true)]
     private ?string $fullName = null;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $avatarPath = null;
+
     #[ORM\Column(length: 255)]
     private string $passwordHash = '';
 
@@ -102,6 +105,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $trimmed = null !== $fullName ? trim($fullName) : null;
         $this->fullName = '' === $trimmed ? null : $trimmed;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function getAvatarPath(): ?string
+    {
+        return $this->avatarPath;
+    }
+
+    public function setAvatarPath(?string $avatarPath): void
+    {
+        $this->avatarPath = $avatarPath;
         $this->updatedAt = new \DateTimeImmutable();
     }
 

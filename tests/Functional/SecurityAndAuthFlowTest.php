@@ -7,6 +7,7 @@ namespace App\Tests\Functional;
 use Doctrine\ORM\EntityManagerInterface;
 use Predis\ClientInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SecurityAndAuthFlowTest extends WebTestCase
@@ -108,6 +109,33 @@ final class SecurityAndAuthFlowTest extends WebTestCase
         ], json_encode(['fullName' => 'Supardi Enterprise'], JSON_THROW_ON_ERROR));
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Supardi Enterprise', (string) $client->getResponse()->getContent());
+
+        // 3b. Avatar upload: reject invalid file, accept valid PNG
+        $badTmp = tempnam(sys_get_temp_dir(), 'bad_');
+        self::assertIsString($badTmp);
+        file_put_contents($badTmp, '<?php echo "hack"; ?>');
+        $client->request('POST', '/api/v1/auth/me/avatar', [], [
+            'file' => new UploadedFile($badTmp, 'shell.php', 'application/x-php', null, true),
+        ], ['HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        @unlink($badTmp);
+
+        $pngTmp = tempnam(sys_get_temp_dir(), 'png_');
+        self::assertIsString($pngTmp);
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
+        self::assertNotFalse($pngBytes);
+        file_put_contents($pngTmp, $pngBytes);
+        $client->request('POST', '/api/v1/auth/me/avatar', [], [
+            'file' => new UploadedFile($pngTmp, 'avatar.png', 'image/png', null, true),
+        ], ['HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token']]);
+        self::assertResponseIsSuccessful();
+        @unlink($pngTmp);
+
+        $client->request('GET', '/api/v1/auth/me/avatar', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('image/png', $client->getResponse()->headers->get('Content-Type'));
 
         // 4. Access /roles and /admin/users without permissions -> 403 Forbidden
         $client->request('GET', '/api/v1/roles', [], [], [
