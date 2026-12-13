@@ -40,10 +40,16 @@ Set `STORAGE_DRIVER=local` (stores in `var/storage/`, default) or `STORAGE_DRIVE
 - **OpenAPI 3 JSON**: `/api/doc.json`
 - **LLM Guide**: `/llms.txt`
 
-## Production Deployment (FrankenPHP)
-Copy `.env.prod.example` to `.env.local` (or inject via Secrets Manager / Kubernetes) and run:
+## Production Deployment
+- **FrankenPHP / Docker**: Copy `.env.prod.example` to `.env.local` (or inject via Secrets Manager / Kubernetes) and run:
+  ```bash
+  docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+  ```
+- **Shared Hosting / cPanel / Hostinger**: See [docs/DEPLOYMENT_CPANEL.md](docs/DEPLOYMENT_CPANEL.md) (`public/.htaccess` with `Authorization` header passthrough is included).
+
+## Smoke Testing (Live `curl`)
 ```bash
-docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+./scripts/smoke-test.sh
 ```
 
 See [garudabase/garudabase](https://github.com/garudabase/garudabase) for full architecture and security specifications.
