@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Auth\Service;
 
 use App\Core\Http\RequestIdContext;
+use App\Core\Security\SecretBox;
 use App\Module\AuditLog\Service\AuditLogger;
 use App\Module\Auth\Entity\User;
 use App\Module\Session\Entity\UserSession;
@@ -35,6 +36,7 @@ final readonly class AuthService
         private AuditLogger $auditLogger,
         private RequestIdContext $requestContext,
         private MailerInterface $mailer,
+        private SecretBox $secretBox,
         #[Autowire(env: 'MAILER_FROM')]
         private string $mailerFrom,
     ) {
@@ -114,7 +116,8 @@ final readonly class AuthService
         }
 
         if ($user->isMfaEnabled()) {
-            $secret = $user->getMfaSecret();
+            $encryptedSecret = $user->getMfaSecret();
+            $secret = null !== $encryptedSecret ? $this->secretBox->decrypt($encryptedSecret) : null;
             if (null === $mfaCode || null === $secret || !$this->mfaService->verifyCode($secret, $mfaCode)) {
                 $this->auditLogger->logSecurity('auth.login.failure', 'mfa_required', [
                     'user_id' => $user->getId()->toRfc4122(),

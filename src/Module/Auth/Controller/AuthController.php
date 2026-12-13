@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Auth\Controller;
 
 use App\Core\Http\RequestIdContext;
+use App\Core\Security\SecretBox;
 use App\Module\Auth\DTO\LoginRequest;
 use App\Module\Auth\DTO\PasswordResetConfirmRequest;
 use App\Module\Auth\DTO\PasswordResetRequest;
@@ -34,6 +35,7 @@ final class AuthController extends AbstractController
         private readonly MfaService $mfaService,
         private readonly EntityManagerInterface $entityManager,
         private readonly RequestIdContext $requestContext,
+        private readonly SecretBox $secretBox,
     ) {
     }
 
@@ -201,7 +203,7 @@ final class AuthController extends AbstractController
     public function mfaSetup(#[CurrentUser] User $user): JsonResponse
     {
         $secret = $this->mfaService->generateSecret();
-        $user->enableMfa($secret);
+        $user->enableMfa($this->secretBox->encrypt($secret));
         $this->entityManager->flush();
         $email = $user->getEmail();
 
@@ -235,7 +237,8 @@ final class AuthController extends AbstractController
         /** @var array<string, mixed> $data */
         $data = json_decode($request->getContent(), true) ?: [];
         $code = \is_string($data['code'] ?? null) ? $data['code'] : '';
-        $secret = $user->getMfaSecret();
+        $encryptedSecret = $user->getMfaSecret();
+        $secret = null !== $encryptedSecret ? $this->secretBox->decrypt($encryptedSecret) : null;
 
         if (null === $secret || !$this->mfaService->verifyCode($secret, $code)) {
             throw new BadRequestHttpException('auth.mfa_invalid');
