@@ -12,11 +12,13 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final readonly class ProblemDetailsExceptionListener implements EventSubscriberInterface
 {
     public function __construct(
         private RequestIdContext $requestContext,
+        private TranslatorInterface $translator,
         #[Autowire(param: 'kernel.debug')]
         private bool $debug,
     ) {
@@ -56,14 +58,19 @@ final readonly class ProblemDetailsExceptionListener implements EventSubscriberI
         }
 
         $title = Response::$statusTexts[$status] ?? 'Error';
-        $detail = ($status >= 500 && !$this->debug)
-            ? 'An unexpected internal error occurred.'
+        $rawMessage = ($status >= 500 && !$this->debug)
+            ? 'common.internal_error'
             : $exception->getMessage();
+
+        $isErrorCode = 1 === preg_match('/^[a-z0-9_]+\.[a-z0-9_.]+$/', $rawMessage);
+        $errorCode = $isErrorCode ? $rawMessage : sprintf('http.%d', $status);
+        $detail = $this->translator->trans($rawMessage, [], 'messages', $request->getLocale());
 
         $payload = [
             'type' => sprintf('https://garudabase.dev/errors/%d', $status),
             'title' => $title,
             'status' => $status,
+            'error_code' => $errorCode,
             'detail' => $detail,
             'instance' => $request->getPathInfo(),
             'trace_id' => $this->requestContext->getTraceId(),

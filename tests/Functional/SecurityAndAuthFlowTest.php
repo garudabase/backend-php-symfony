@@ -46,6 +46,19 @@ final class SecurityAndAuthFlowTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
         self::assertSame('application/problem+json', $client->getResponse()->headers->get('Content-Type'));
+
+        /** @var array{error_code: string, detail: string} $enBody */
+        $enBody = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('auth.token_required', $enBody['error_code']);
+        self::assertSame('Authentication token is required.', $enBody['detail']);
+
+        $client->request('GET', '/api/v1/auth/me', [], [], ['HTTP_ACCEPT_LANGUAGE' => 'id']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        /** @var array{error_code: string, detail: string} $idBody */
+        $idBody = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('auth.token_required', $idBody['error_code']);
+        self::assertSame('Token autentikasi diperlukan.', $idBody['detail']);
     }
 
     public function testFullAuthRbacAndRefreshReuseRevocationFlow(): void

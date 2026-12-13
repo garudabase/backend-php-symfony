@@ -79,7 +79,7 @@ final class SessionController extends AbstractController
     {
         $session = $this->entityManager->getRepository(UserSession::class)->find($id);
         if (!$session instanceof UserSession) {
-            throw new NotFoundHttpException('Session not found.');
+            throw new NotFoundHttpException('session.not_found');
         }
 
         $this->denyAccessUnlessGranted(PermissionVoter::SESSION_REVOKE, $session);

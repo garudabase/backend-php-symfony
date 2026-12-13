@@ -61,7 +61,7 @@ final readonly class SessionManager
                 'critical',
             );
 
-            throw new UnauthorizedHttpException('Bearer', 'Refresh token reuse detected. Session revoked.');
+            throw new UnauthorizedHttpException('Bearer', 'session.refresh_reused');
         }
 
         /** @var UserSession|null $session */
@@ -72,7 +72,7 @@ final readonly class SessionManager
         if (null === $session || $session->isRevoked() || $session->isExpired()) {
             $this->auditLogger->logSecurity('session.refresh.invalid', 'denied');
 
-            throw new UnauthorizedHttpException('Bearer', 'Invalid or expired refresh token.');
+            throw new UnauthorizedHttpException('Bearer', 'session.refresh_invalid');
         }
 
         $sid = $session->getId()->toRfc4122();

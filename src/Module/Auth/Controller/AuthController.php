@@ -235,7 +235,7 @@ final class AuthController extends AbstractController
         $secret = $user->getMfaSecret();
 
         if (null === $secret || !$this->mfaService->verifyCode($secret, $code)) {
-            throw new BadRequestHttpException('Invalid MFA verification code.');
+            throw new BadRequestHttpException('auth.mfa_invalid');
         }
 
         return $this->json(['verified' => true]);

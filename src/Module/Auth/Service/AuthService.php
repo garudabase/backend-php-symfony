@@ -37,7 +37,7 @@ final readonly class AuthService
         $normalizedEmail = strtolower(trim($email));
         $existing = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $normalizedEmail]);
         if (null !== $existing) {
-            throw new ConflictHttpException('An account with this email already exists.');
+            throw new ConflictHttpException('auth.email_exists');
         }
 
         $user = new User($normalizedEmail);
@@ -68,7 +68,7 @@ final readonly class AuthService
         if (null === $user) {
             $this->auditLogger->logSecurity('auth.login.failure', 'invalid_credentials', ['email' => $normalizedEmail]);
 
-            throw new UnauthorizedHttpException('Bearer', 'Invalid credentials.');
+            throw new UnauthorizedHttpException('Bearer', 'auth.invalid_credentials');
         }
 
         if ($user->isCurrentlyLocked()) {
@@ -76,7 +76,7 @@ final readonly class AuthService
                 'user_id' => $user->getId()->toRfc4122(),
             ]);
 
-            throw new LockedHttpException('Account is temporarily locked due to too many failed attempts.');
+            throw new LockedHttpException('auth.account_locked');
         }
 
         if (!$this->passwordHasher->isPasswordValid($user, $password)) {
@@ -93,7 +93,7 @@ final readonly class AuthService
                 'user_id' => $user->getId()->toRfc4122(),
             ]);
 
-            throw new UnauthorizedHttpException('Bearer', 'Invalid credentials.');
+            throw new UnauthorizedHttpException('Bearer', 'auth.invalid_credentials');
         }
 
         if ($user->isMfaEnabled()) {
@@ -103,7 +103,7 @@ final readonly class AuthService
                     'user_id' => $user->getId()->toRfc4122(),
                 ]);
 
-                throw new UnauthorizedHttpException('Bearer', 'Valid MFA code is required.');
+                throw new UnauthorizedHttpException('Bearer', 'auth.mfa_required');
             }
         }
 

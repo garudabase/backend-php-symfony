@@ -61,7 +61,7 @@ final readonly class RateLimitSubscriber implements EventSubscriberInterface
                 'retry_after' => $retryAfter,
             ]);
 
-            throw new TooManyRequestsHttpException($retryAfter, 'Too many requests. Please try again later.');
+            throw new TooManyRequestsHttpException($retryAfter, 'rate_limit.exceeded');
         }
     }
 }

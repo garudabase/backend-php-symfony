@@ -11,12 +11,16 @@ use Lexik\Bundle\JWTAuthenticationBundle\Event\JWTNotFoundEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Events;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final readonly class JwtProblemDetailsSubscriber implements EventSubscriberInterface
 {
     public function __construct(
         private RequestIdContext $requestContext,
+        private TranslatorInterface $translator,
+        private RequestStack $requestStack,
     ) {
     }
 
@@ -31,26 +35,29 @@ final readonly class JwtProblemDetailsSubscriber implements EventSubscriberInter
 
     public function onJwtNotFound(JWTNotFoundEvent $event): void
     {
-        $event->setResponse($this->buildProblemResponse('Authentication token is required.'));
+        $event->setResponse($this->buildProblemResponse('auth.token_required'));
     }
 
     public function onJwtInvalid(JWTInvalidEvent $event): void
     {
-        $event->setResponse($this->buildProblemResponse('Invalid authentication token.'));
+        $event->setResponse($this->buildProblemResponse('auth.token_invalid'));
     }
 
     public function onJwtExpired(JWTExpiredEvent $event): void
     {
-        $event->setResponse($this->buildProblemResponse('Authentication token has expired.'));
+        $event->setResponse($this->buildProblemResponse('auth.token_expired'));
     }
 
-    private function buildProblemResponse(string $detail): JsonResponse
+    private function buildProblemResponse(string $errorCode): JsonResponse
     {
+        $locale = $this->requestStack->getCurrentRequest()?->getLocale() ?? 'en';
+
         $response = new JsonResponse([
             'type' => 'https://garudabase.dev/errors/401',
             'title' => 'Unauthorized',
             'status' => Response::HTTP_UNAUTHORIZED,
-            'detail' => $detail,
+            'error_code' => $errorCode,
+            'detail' => $this->translator->trans($errorCode, [], 'messages', $locale),
             'trace_id' => $this->requestContext->getTraceId(),
             'errors' => [],
         ], Response::HTTP_UNAUTHORIZED);
