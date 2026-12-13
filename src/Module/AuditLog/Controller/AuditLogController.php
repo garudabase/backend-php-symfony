@@ -9,6 +9,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -22,11 +23,15 @@ final class AuditLogController extends AbstractController
     }
 
     #[OA\Get(
-        summary: 'List recent immutable audit logs (requires audit:read)',
+        summary: 'List paginated immutable audit logs (requires audit:read)',
+        parameters: [
+            new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1, minimum: 1)),
+            new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer', default: 25, maximum: 100, minimum: 1)),
+        ],
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'Audit logs list',
+                description: 'Paginated audit logs list',
                 content: new OA\JsonContent(example: [
                     'audit_logs' => [[
                         'id' => '0193c5a0-2222-7d3e-8f4a-1234567890ab',
@@ -38,6 +43,12 @@ final class AuditLogController extends AbstractController
                         'outcome' => 'success',
                         'created_at' => '2026-12-13T12:30:00+00:00',
                     ]],
+                    'meta' => [
+                        'page' => 1,
+                        'per_page' => 25,
+                        'total' => 1,
+                        'total_pages' => 1,
+                    ],
                 ]),
             ),
             new OA\Response(response: 403, description: 'Forbidden (missing audit:read)'),
@@ -45,10 +56,17 @@ final class AuditLogController extends AbstractController
     )]
     #[Route('', name: 'audit_logs_list', methods: ['GET'])]
     #[IsGranted('audit:read')]
-    public function list(): JsonResponse
+    public function list(Request $request): JsonResponse
     {
+        $page = max(1, $request->query->getInt('page', 1));
+        $perPage = min(100, max(1, $request->query->getInt('per_page', 25)));
+        $offset = ($page - 1) * $perPage;
+
+        $repo = $this->entityManager->getRepository(AuditLog::class);
+        $total = $repo->count([]);
+
         /** @var list<AuditLog> $logs */
-        $logs = $this->entityManager->getRepository(AuditLog::class)->findBy([], ['createdAt' => 'DESC'], 50);
+        $logs = $repo->findBy([], ['createdAt' => 'DESC'], $perPage, $offset);
 
         $data = array_map(static fn (AuditLog $log): array => [
             'id' => $log->getId()->toRfc4122(),
@@ -61,6 +79,14 @@ final class AuditLogController extends AbstractController
             'created_at' => $log->getCreatedAt()->format(\DateTimeInterface::ATOM),
         ], $logs);
 
-        return $this->json(['audit_logs' => $data]);
+        return $this->json([
+            'audit_logs' => $data,
+            'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $perPage)),
+            ],
+        ]);
     }
 }

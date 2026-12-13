@@ -238,6 +238,16 @@ final readonly class AuthService
         ], 'info');
     }
 
+    public function anonymizeAccount(User $user): void
+    {
+        $randomHash = $this->passwordHasher->hashPassword($user, bin2hex(random_bytes(32)));
+        $user->anonymize($randomHash);
+        $this->entityManager->flush();
+
+        $this->sessionManager->revokeAllUserSessions($user);
+        $this->auditLogger->logAudit('auth.account.anonymized', 'user', $user->getId()->toRfc4122());
+    }
+
     private function sendMail(string $to, string $subject, string $body): void
     {
         $message = (new Email())

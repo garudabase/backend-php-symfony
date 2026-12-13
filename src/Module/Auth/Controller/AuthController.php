@@ -185,6 +185,21 @@ final class AuthController extends AbstractController
         ]);
     }
 
+    #[OA\Delete(
+        summary: 'Anonymize and deactivate the authenticated user account (ISO 27701 / UU PDP)',
+        responses: [
+            new OA\Response(response: 204, description: 'Account anonymized and sessions revoked'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
+    #[Route('/me', name: 'auth_anonymize_me', methods: ['DELETE'])]
+    public function anonymizeMe(#[CurrentUser] User $user): JsonResponse
+    {
+        $this->authService->anonymizeAccount($user);
+
+        return $this->json(null, Response::HTTP_NO_CONTENT);
+    }
+
     #[OA\Post(
         summary: 'Generate and enable TOTP MFA secret for current user',
         responses: [

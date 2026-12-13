@@ -262,6 +262,19 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return null === $this->passwordResetExpiresAt || $this->passwordResetExpiresAt <= $now;
     }
 
+    public function anonymize(string $randomPasswordHash): void
+    {
+        $this->email = sprintf('anonymized-%s@deleted.local', $this->id->toRfc4122());
+        $this->passwordHash = $randomPasswordHash;
+        $this->status = self::STATUS_SUSPENDED;
+        $this->mfaEnabled = false;
+        $this->mfaSecret = null;
+        $this->emailVerificationTokenHash = null;
+        $this->passwordResetTokenHash = null;
+        $this->passwordResetExpiresAt = null;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
     public function eraseCredentials(): void
     {
     }
