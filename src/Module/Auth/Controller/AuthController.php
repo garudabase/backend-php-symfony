@@ -6,6 +6,7 @@ namespace App\Module\Auth\Controller;
 
 use App\Core\Http\RequestIdContext;
 use App\Core\Security\SecretBox;
+use App\Core\Storage\StorageService;
 use App\Module\AuditLog\Service\AuditLogger;
 use App\Module\Auth\DTO\ChangePasswordRequest;
 use App\Module\Auth\DTO\LoginRequest;
@@ -22,13 +23,19 @@ use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Predis\ClientInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[OA\Tag(name: 'Auth')]
 #[Route('/api/v1/auth')]
@@ -42,6 +49,8 @@ final class AuthController extends AbstractController
         private readonly SecretBox $secretBox,
         private readonly ClientInterface $redis,
         private readonly AuditLogger $auditLogger,
+        private readonly StorageService $storage,
+        private readonly ValidatorInterface $validator,
     ) {
     }
 
@@ -185,10 +194,110 @@ final class AuthController extends AbstractController
             'id' => $user->getId()->toRfc4122(),
             'email' => $user->getEmail(),
             'full_name' => $user->getFullName(),
+            'avatar_url' => null !== $user->getAvatarPath() ? '/api/v1/auth/me/avatar' : null,
             'status' => $user->getStatus(),
             'mfa_enabled' => $user->isMfaEnabled(),
             'roles' => $user->getRoles(),
             'permissions' => $user->getPermissionCodes(),
+        ]);
+    }
+
+    #[OA\Post(
+        summary: 'Upload profile avatar (JPEG/PNG/WebP, max 2MB; stored on local or S3)',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Avatar uploaded',
+                content: new OA\JsonContent(example: [
+                    'avatar_url' => '/api/v1/auth/me/avatar',
+                    'driver' => 'local',
+                ]),
+            ),
+            new OA\Response(response: 400, description: 'Invalid file type or size'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
+    #[Route('/me/avatar', name: 'auth_upload_avatar', methods: ['POST'])]
+    public function uploadAvatar(#[CurrentUser] User $user, Request $request): JsonResponse
+    {
+        $file = $request->files->get('file');
+        if (!$file instanceof UploadedFile || !$file->isValid()) {
+            throw new BadRequestHttpException('storage.invalid_file');
+        }
+
+        $violations = $this->validator->validate($file, [
+            new Assert\File(
+                maxSize: '2M',
+                mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+            ),
+        ]);
+        if ($violations->count() > 0) {
+            throw new BadRequestHttpException('storage.invalid_file');
+        }
+
+        $mime = $file->getMimeType() ?? '';
+        $ext = match ($mime) {
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            default => throw new BadRequestHttpException('storage.invalid_file'),
+        };
+
+        $key = sprintf('avatars/%s/%s.%s', $user->getId()->toRfc4122(), Uuid::v7()->toRfc4122(), $ext);
+        $stream = fopen($file->getPathname(), 'rb');
+        if (false === $stream) {
+            throw new BadRequestHttpException('storage.invalid_file');
+        }
+
+        try {
+            $this->storage->writeStream($key, $stream);
+        } finally {
+            fclose($stream);
+        }
+
+        $oldPath = $user->getAvatarPath();
+        $user->setAvatarPath($key);
+        $this->entityManager->flush();
+
+        if (null !== $oldPath && $oldPath !== $key) {
+            $this->storage->delete($oldPath);
+        }
+
+        $this->auditLogger->logAudit('auth.avatar.updated', 'user', $user->getId()->toRfc4122(), 'success', [
+            'driver' => $this->storage->getDriver(),
+        ]);
+
+        return $this->json([
+            'avatar_url' => '/api/v1/auth/me/avatar',
+            'driver' => $this->storage->getDriver(),
+        ]);
+    }
+
+    #[OA\Get(
+        summary: 'Stream authenticated user avatar',
+        responses: [
+            new OA\Response(response: 200, description: 'Avatar binary stream'),
+            new OA\Response(response: 404, description: 'Avatar not found'),
+        ],
+    )]
+    #[Route('/me/avatar', name: 'auth_get_avatar', methods: ['GET'])]
+    public function getAvatar(#[CurrentUser] User $user): StreamedResponse
+    {
+        $path = $user->getAvatarPath();
+        if (null === $path || !$this->storage->fileExists($path)) {
+            throw new NotFoundHttpException('storage.not_found');
+        }
+
+        $mime = $this->storage->mimeType($path);
+        $stream = $this->storage->readStream($path);
+
+        return new StreamedResponse(function () use ($stream): void {
+            fpassthru($stream);
+            fclose($stream);
+        }, Response::HTTP_OK, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
