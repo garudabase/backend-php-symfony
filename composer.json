@@ -14,6 +14,7 @@
         "nelmio/api-doc-bundle": "^5.14",
         "nelmio/cors-bundle": "^2.6",
         "predis/predis": "^3.8",
+        "sentry/sentry-symfony": "^5.17",
         "spomky-labs/otphp": "^11.6",
         "symfony/asset": "8.2.*",
         "symfony/console": "8.2.*",
