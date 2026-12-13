@@ -19,11 +19,11 @@ final class PermissionVoter extends Voter
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        if ($attribute === self::SESSION_REVOKE && $subject instanceof UserSession) {
+        if (self::SESSION_REVOKE === $attribute && $subject instanceof UserSession) {
             return true;
         }
 
-        return $subject === null && str_contains($attribute, ':');
+        return null === $subject && str_contains($attribute, ':');
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
@@ -37,7 +37,7 @@ final class PermissionVoter extends Voter
             return true;
         }
 
-        if ($attribute === self::SESSION_REVOKE && $subject instanceof UserSession) {
+        if (self::SESSION_REVOKE === $attribute && $subject instanceof UserSession) {
             if ($subject->getUser()->getId()->equals($user->getId())) {
                 return true;
             }

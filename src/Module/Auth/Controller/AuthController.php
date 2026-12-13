@@ -68,7 +68,7 @@ final class AuthController extends AbstractController
     public function logout(): JsonResponse
     {
         $sid = $this->requestContext->getSessionId();
-        if ($sid !== null) {
+        if (null !== $sid) {
             $this->authService->logout($sid);
         }
 
@@ -98,7 +98,7 @@ final class AuthController extends AbstractController
 
         return $this->json([
             'secret' => $secret,
-            'provisioning_uri' => $email !== ''
+            'provisioning_uri' => '' !== $email
                 ? $this->mfaService->getProvisioningUri($secret, $email)
                 : '',
         ]);
@@ -112,7 +112,7 @@ final class AuthController extends AbstractController
         $code = \is_string($data['code'] ?? null) ? $data['code'] : '';
         $secret = $user->getMfaSecret();
 
-        if ($secret === null || !$this->mfaService->verifyCode($secret, $code)) {
+        if (null === $secret || !$this->mfaService->verifyCode($secret, $code)) {
             throw new BadRequestHttpException('Invalid MFA verification code.');
         }
 

@@ -56,11 +56,11 @@ final class RoleController extends AbstractController
         $name = \is_string($payload['name'] ?? null) ? strtoupper(trim($payload['name'])) : '';
         $description = \is_string($payload['description'] ?? null) ? trim($payload['description']) : '';
 
-        if ($name === '' || preg_match('/^ROLE_[A-Z0-9_]+$/', $name) !== 1) {
+        if ('' === $name || 1 !== preg_match('/^ROLE_[A-Z0-9_]+$/', $name)) {
             throw new BadRequestHttpException('Role name must match ROLE_[A-Z0-9_]+.');
         }
 
-        if ($this->entityManager->getRepository(Role::class)->findOneBy(['name' => $name]) !== null) {
+        if (null !== $this->entityManager->getRepository(Role::class)->findOneBy(['name' => $name])) {
             throw new ConflictHttpException('Role already exists.');
         }
 

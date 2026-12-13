@@ -48,9 +48,9 @@ final readonly class RateLimitSubscriber implements EventSubscriberInterface
         $ip = $request->getClientIp() ?? 'unknown';
 
         $limiter = match (true) {
-            $path === '/api/v1/auth/login' && $request->isMethod('POST') => $this->authLoginLimiter->create('login_' . $ip),
-            $path === '/api/v1/auth/refresh' && $request->isMethod('POST') => $this->authRefreshLimiter->create('refresh_' . $ip),
-            default => $this->apiGlobalLimiter->create('global_' . $ip),
+            '/api/v1/auth/login' === $path && $request->isMethod('POST') => $this->authLoginLimiter->create('login_'.$ip),
+            '/api/v1/auth/refresh' === $path && $request->isMethod('POST') => $this->authRefreshLimiter->create('refresh_'.$ip),
+            default => $this->apiGlobalLimiter->create('global_'.$ip),
         };
 
         $limit = $limiter->consume();

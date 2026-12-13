@@ -32,7 +32,7 @@ final class MfaService
 
     public function verifyCode(string $secret, string $code): bool
     {
-        if ($secret === '' || preg_match('/^\d{6}$/', $code) !== 1) {
+        if ('' === $secret || 1 !== preg_match('/^\d{6}$/', $code)) {
             return false;
         }
 

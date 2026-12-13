@@ -55,7 +55,7 @@ class UserSession
         $this->user = $user;
         $this->refreshTokenHash = $refreshTokenHash;
         $this->ipAddress = $ipAddress;
-        $this->userAgent = $userAgent !== null ? substr($userAgent, 0, 512) : null;
+        $this->userAgent = null !== $userAgent ? substr($userAgent, 0, 512) : null;
         $this->expiresAt = $expiresAt;
         $now = new \DateTimeImmutable();
         $this->lastSeenAt = $now;
@@ -106,7 +106,7 @@ class UserSession
 
     public function isRevoked(): bool
     {
-        return $this->revokedAt !== null;
+        return null !== $this->revokedAt;
     }
 
     public function isExpired(\DateTimeImmutable $now = new \DateTimeImmutable()): bool

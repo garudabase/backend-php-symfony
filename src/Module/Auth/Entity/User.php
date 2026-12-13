@@ -80,7 +80,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getUserIdentifier(): string
     {
-        return $this->email !== '' ? $this->email : $this->id->toRfc4122();
+        return '' !== $this->email ? $this->email : $this->id->toRfc4122();
     }
 
     public function getPassword(): string
@@ -137,7 +137,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->failedLoginAttempts = 0;
         $this->lockedUntil = null;
-        if ($this->status === self::STATUS_LOCKED) {
+        if (self::STATUS_LOCKED === $this->status) {
             $this->status = self::STATUS_ACTIVE;
         }
         $this->updatedAt = new \DateTimeImmutable();
@@ -152,11 +152,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isCurrentlyLocked(\DateTimeImmutable $now = new \DateTimeImmutable()): bool
     {
-        if ($this->status === self::STATUS_SUSPENDED) {
+        if (self::STATUS_SUSPENDED === $this->status) {
             return true;
         }
 
-        return $this->lockedUntil !== null && $this->lockedUntil > $now;
+        return null !== $this->lockedUntil && $this->lockedUntil > $now;
     }
 
     /**

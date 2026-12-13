@@ -37,7 +37,7 @@ final readonly class CorrelationIdSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         $incoming = $request->headers->get(self::HEADER_NAME);
 
-        $traceId = ($incoming !== null && preg_match('/^[a-zA-Z0-9_-]{8,64}$/', $incoming) === 1)
+        $traceId = (null !== $incoming && 1 === preg_match('/^[a-zA-Z0-9_-]{8,64}$/', $incoming))
             ? $incoming
             : Uuid::v7()->toRfc4122();
 

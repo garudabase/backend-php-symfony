@@ -36,7 +36,7 @@ final readonly class AuthService
     {
         $normalizedEmail = strtolower(trim($email));
         $existing = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $normalizedEmail]);
-        if ($existing !== null) {
+        if (null !== $existing) {
             throw new ConflictHttpException('An account with this email already exists.');
         }
 
@@ -65,7 +65,7 @@ final readonly class AuthService
         /** @var User|null $user */
         $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => $normalizedEmail]);
 
-        if ($user === null) {
+        if (null === $user) {
             $this->auditLogger->logSecurity('auth.login.failure', 'invalid_credentials', ['email' => $normalizedEmail]);
 
             throw new UnauthorizedHttpException('Bearer', 'Invalid credentials.');
@@ -98,7 +98,7 @@ final readonly class AuthService
 
         if ($user->isMfaEnabled()) {
             $secret = $user->getMfaSecret();
-            if ($mfaCode === null || $secret === null || !$this->mfaService->verifyCode($secret, $mfaCode)) {
+            if (null === $mfaCode || null === $secret || !$this->mfaService->verifyCode($secret, $mfaCode)) {
                 $this->auditLogger->logSecurity('auth.login.failure', 'mfa_required', [
                     'user_id' => $user->getId()->toRfc4122(),
                 ]);

@@ -32,7 +32,7 @@ final readonly class JwtSessionCheckSubscriber implements EventSubscriberInterfa
         $payload = $event->getPayload();
         $sid = $payload['sid'] ?? null;
 
-        if (!\is_string($sid) || $sid === '' || !$this->sessionManager->isSessionActive($sid)) {
+        if (!\is_string($sid) || '' === $sid || !$this->sessionManager->isSessionActive($sid)) {
             throw new CustomUserMessageAuthenticationException('Session has been revoked or expired.');
         }
 

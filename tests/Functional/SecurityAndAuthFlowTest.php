@@ -69,13 +69,13 @@ final class SecurityAndAuthFlowTest extends WebTestCase
 
         // 3. Access /me with Bearer token
         $client->request('GET', '/api/v1/auth/me', [], [], [
-            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseIsSuccessful();
 
         // 4. Access /roles without roles:read permission -> 403 Forbidden
         $client->request('GET', '/api/v1/roles', [], [], [
-            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
@@ -94,7 +94,7 @@ final class SecurityAndAuthFlowTest extends WebTestCase
 
         // 7. Old access token must now be rejected because session was revoked in Redis
         $client->request('GET', '/api/v1/auth/me', [], [], [
-            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['access_token'],
+            'HTTP_AUTHORIZATION' => 'Bearer '.$tokens['access_token'],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }

@@ -51,8 +51,8 @@ final readonly class SessionManager
     {
         $hash = $this->hashToken($plainToken);
 
-        $reusedSessionId = $this->redis->get('session:used_rt:' . $hash);
-        if (\is_string($reusedSessionId) && $reusedSessionId !== '') {
+        $reusedSessionId = $this->redis->get('session:used_rt:'.$hash);
+        if (\is_string($reusedSessionId) && '' !== $reusedSessionId) {
             $this->revokeById($reusedSessionId);
             $this->auditLogger->logSecurity(
                 'session.refresh_token.reuse_detected',
@@ -69,14 +69,14 @@ final readonly class SessionManager
             'refreshTokenHash' => $hash,
         ]);
 
-        if ($session === null || $session->isRevoked() || $session->isExpired()) {
+        if (null === $session || $session->isRevoked() || $session->isExpired()) {
             $this->auditLogger->logSecurity('session.refresh.invalid', 'denied');
 
             throw new UnauthorizedHttpException('Bearer', 'Invalid or expired refresh token.');
         }
 
         $sid = $session->getId()->toRfc4122();
-        $this->redis->setex('session:used_rt:' . $hash, self::USED_RT_WINDOW_SECONDS, $sid);
+        $this->redis->setex('session:used_rt:'.$hash, self::USED_RT_WINDOW_SECONDS, $sid);
 
         $newPlainToken = bin2hex(random_bytes(32));
         $newHash = $this->hashToken($newPlainToken);
@@ -95,7 +95,7 @@ final readonly class SessionManager
 
     public function isSessionActive(string $sessionId): bool
     {
-        if ($this->redis->get('session:active:' . $sessionId) === '1') {
+        if ('1' === $this->redis->get('session:active:'.$sessionId)) {
             return true;
         }
 
@@ -115,7 +115,7 @@ final readonly class SessionManager
         $this->entityManager->flush();
 
         $sid = $session->getId()->toRfc4122();
-        $this->redis->del(['session:active:' . $sid]);
+        $this->redis->del(['session:active:'.$sid]);
 
         $this->auditLogger->logAudit('session.revoked', 'session', $sid);
     }
@@ -132,12 +132,12 @@ final readonly class SessionManager
         $redisKeys = [];
         foreach ($sessions as $session) {
             $session->revoke();
-            $redisKeys[] = 'session:active:' . $session->getId()->toRfc4122();
+            $redisKeys[] = 'session:active:'.$session->getId()->toRfc4122();
             ++$count;
         }
 
         $this->entityManager->flush();
-        if ($redisKeys !== []) {
+        if ([] !== $redisKeys) {
             $this->redis->del($redisKeys);
         }
 
@@ -155,12 +155,12 @@ final readonly class SessionManager
             $session->revoke();
             $this->entityManager->flush();
         }
-        $this->redis->del(['session:active:' . $sessionId]);
+        $this->redis->del(['session:active:'.$sessionId]);
     }
 
     private function markSessionActiveInRedis(string $sessionId): void
     {
-        $this->redis->setex('session:active:' . $sessionId, self::REFRESH_TTL_SECONDS, '1');
+        $this->redis->setex('session:active:'.$sessionId, self::REFRESH_TTL_SECONDS, '1');
     }
 
     private function hashToken(string $plainToken): string
