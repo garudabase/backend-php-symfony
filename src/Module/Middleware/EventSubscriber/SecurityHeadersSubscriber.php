@@ -30,7 +30,13 @@ final class SecurityHeadersSubscriber implements EventSubscriberInterface
         $headers->set('X-Frame-Options', 'DENY');
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
-        $headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+
+        if (str_starts_with($request->getPathInfo(), '/api/doc')) {
+            $headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'");
+        } else {
+            $headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+        }
+
         $headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
         if ($request->isSecure()) {

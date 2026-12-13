@@ -11,6 +11,22 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class SecurityAndAuthFlowTest extends WebTestCase
 {
+    public function testOpenApiDocsAndSpecAreAccessibleInTestEnv(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/api/doc');
+        self::assertResponseIsSuccessful();
+
+        $client->request('GET', '/api/doc.json');
+        self::assertResponseIsSuccessful();
+
+        /** @var array{openapi: string, paths: array<string, mixed>} $spec */
+        $spec = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayHasKey('openapi', $spec);
+        self::assertArrayHasKey('/api/v1/auth/login', $spec['paths']);
+    }
+
     public function testHealthAndSecurityHeaders(): void
     {
         $client = static::createClient();

@@ -21,5 +21,6 @@ security:
 
     access_control:
         - { path: ^/health/(live|ready)$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/doc(\.json)?$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/auth/(login|register|refresh)$, roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
