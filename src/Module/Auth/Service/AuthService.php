@@ -248,6 +248,32 @@ final readonly class AuthService
         $this->auditLogger->logAudit('auth.account.anonymized', 'user', $user->getId()->toRfc4122());
     }
 
+    public function updateProfile(User $user, ?string $fullName): void
+    {
+        $user->setFullName($fullName);
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('auth.profile.updated', 'user', $user->getId()->toRfc4122());
+    }
+
+    public function changePassword(User $user, string $currentPassword, string $newPassword): void
+    {
+        if (!$this->passwordHasher->isPasswordValid($user, $currentPassword)) {
+            $this->auditLogger->logSecurity('auth.password_change.failure', 'invalid_current_password', [
+                'user_id' => $user->getId()->toRfc4122(),
+            ]);
+
+            throw new BadRequestHttpException('auth.current_password_invalid');
+        }
+
+        $user->setPasswordHash($this->passwordHasher->hashPassword($user, $newPassword));
+        $this->entityManager->flush();
+
+        $this->auditLogger->logSecurity('auth.password.changed', 'success', [
+            'user_id' => $user->getId()->toRfc4122(),
+        ], 'info');
+    }
+
     private function sendMail(string $to, string $subject, string $body): void
     {
         $message = (new Email())
