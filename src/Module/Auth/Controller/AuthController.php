@@ -6,6 +6,7 @@ namespace App\Module\Auth\Controller;
 
 use App\Core\Http\RequestIdContext;
 use App\Core\Security\SecretBox;
+use App\Module\AuditLog\Service\AuditLogger;
 use App\Module\Auth\DTO\ChangePasswordRequest;
 use App\Module\Auth\DTO\LoginRequest;
 use App\Module\Auth\DTO\PasswordResetConfirmRequest;
@@ -19,6 +20,7 @@ use App\Module\Auth\Service\AuthService;
 use App\Module\Auth\Service\MfaService;
 use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
+use Predis\ClientInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +40,8 @@ final class AuthController extends AbstractController
         private readonly EntityManagerInterface $entityManager,
         private readonly RequestIdContext $requestContext,
         private readonly SecretBox $secretBox,
+        private readonly ClientInterface $redis,
+        private readonly AuditLogger $auditLogger,
     ) {
     }
 
@@ -272,8 +276,8 @@ final class AuthController extends AbstractController
     public function mfaSetup(#[CurrentUser] User $user): JsonResponse
     {
         $secret = $this->mfaService->generateSecret();
-        $user->enableMfa($this->secretBox->encrypt($secret));
-        $this->entityManager->flush();
+        $pendingKey = 'mfa:pending:'.$user->getId()->toRfc4122();
+        $this->redis->setex($pendingKey, 600, $this->secretBox->encrypt($secret));
         $email = $user->getEmail();
 
         return $this->json([
@@ -306,6 +310,23 @@ final class AuthController extends AbstractController
         /** @var array<string, mixed> $data */
         $data = json_decode($request->getContent(), true) ?: [];
         $code = \is_string($data['code'] ?? null) ? $data['code'] : '';
+        $pendingKey = 'mfa:pending:'.$user->getId()->toRfc4122();
+        $pendingEncrypted = $this->redis->get($pendingKey);
+
+        if (\is_string($pendingEncrypted) && '' !== $pendingEncrypted) {
+            $pendingSecret = $this->secretBox->decrypt($pendingEncrypted);
+            if (!$this->mfaService->verifyCode($pendingSecret, $code)) {
+                throw new BadRequestHttpException('auth.mfa_invalid');
+            }
+
+            $user->enableMfa($pendingEncrypted);
+            $this->entityManager->flush();
+            $this->redis->del([$pendingKey]);
+            $this->auditLogger->logAudit('auth.mfa.enabled', 'user', $user->getId()->toRfc4122());
+
+            return $this->json(['verified' => true]);
+        }
+
         $encryptedSecret = $user->getMfaSecret();
         $secret = null !== $encryptedSecret ? $this->secretBox->decrypt($encryptedSecret) : null;
 
