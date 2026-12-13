@@ -6,11 +6,13 @@ namespace App\Module\AuditLog\Controller;
 
 use App\Module\AuditLog\Entity\AuditLog;
 use Doctrine\ORM\EntityManagerInterface;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+#[OA\Tag(name: 'AuditLog')]
 #[Route('/api/v1/audit-logs')]
 final class AuditLogController extends AbstractController
 {
@@ -19,6 +21,28 @@ final class AuditLogController extends AbstractController
     ) {
     }
 
+    #[OA\Get(
+        summary: 'List recent immutable audit logs (requires audit:read)',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Audit logs list',
+                content: new OA\JsonContent(example: [
+                    'audit_logs' => [[
+                        'id' => '0193c5a0-2222-7d3e-8f4a-1234567890ab',
+                        'trace_id' => '0193c5a0-1b2c-7d3e-8f4a-000000000001',
+                        'actor_id' => '0193c5a0-1b2c-7d3e-8f4a-1234567890ab',
+                        'event' => 'role.created',
+                        'target_type' => 'role',
+                        'target_id' => '0193c5a0-1111-7d3e-8f4a-1234567890ab',
+                        'outcome' => 'success',
+                        'created_at' => '2026-12-13T12:30:00+00:00',
+                    ]],
+                ]),
+            ),
+            new OA\Response(response: 403, description: 'Forbidden (missing audit:read)'),
+        ],
+    )]
     #[Route('', name: 'audit_logs_list', methods: ['GET'])]
     #[IsGranted('audit:read')]
     public function list(): JsonResponse

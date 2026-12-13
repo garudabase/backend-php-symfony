@@ -8,6 +8,7 @@ use App\Module\AccessControl\Entity\Permission;
 use App\Module\AccessControl\Entity\Role;
 use App\Module\AuditLog\Service\AuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+#[OA\Tag(name: 'AccessControl (RBAC)')]
 #[Route('/api/v1/roles')]
 final class RoleController extends AbstractController
 {
@@ -26,6 +28,25 @@ final class RoleController extends AbstractController
     ) {
     }
 
+    #[OA\Get(
+        summary: 'List all roles and their permissions (requires roles:read)',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Roles list',
+                content: new OA\JsonContent(example: [
+                    'roles' => [[
+                        'id' => '0193c5a0-1111-7d3e-8f4a-1234567890ab',
+                        'name' => 'ROLE_AUDITOR',
+                        'description' => 'Read-only audit access',
+                        'is_system' => false,
+                        'permissions' => ['audit:read', 'roles:read'],
+                    ]],
+                ]),
+            ),
+            new OA\Response(response: 403, description: 'Forbidden (missing roles:read)'),
+        ],
+    )]
     #[Route('', name: 'roles_list', methods: ['GET'])]
     #[IsGranted('roles:read')]
     public function list(): JsonResponse
@@ -47,6 +68,30 @@ final class RoleController extends AbstractController
         return $this->json(['roles' => $data]);
     }
 
+    #[OA\Post(
+        summary: 'Create a new role (requires roles:write)',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(example: [
+                'name' => 'ROLE_AUDITOR',
+                'description' => 'Read-only audit access',
+            ]),
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Role created',
+                content: new OA\JsonContent(example: [
+                    'id' => '0193c5a0-1111-7d3e-8f4a-1234567890ab',
+                    'name' => 'ROLE_AUDITOR',
+                    'description' => 'Read-only audit access',
+                ]),
+            ),
+            new OA\Response(response: 400, description: 'Invalid role name'),
+            new OA\Response(response: 403, description: 'Forbidden (missing roles:write)'),
+            new OA\Response(response: 409, description: 'Role already exists'),
+        ],
+    )]
     #[Route('', name: 'roles_create', methods: ['POST'])]
     #[IsGranted('roles:write')]
     public function create(Request $request): JsonResponse

@@ -9,6 +9,7 @@ use App\Module\Auth\Entity\User;
 use App\Module\Session\Entity\UserSession;
 use App\Module\Session\Service\SessionManager;
 use Doctrine\ORM\EntityManagerInterface;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
+#[OA\Tag(name: 'Session')]
 #[Route('/api/v1/sessions')]
 final class SessionController extends AbstractController
 {
@@ -25,6 +27,25 @@ final class SessionController extends AbstractController
     ) {
     }
 
+    #[OA\Get(
+        summary: 'List active sessions for the authenticated user',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Active sessions list',
+                content: new OA\JsonContent(example: [
+                    'sessions' => [[
+                        'id' => '0193c5a0-9999-7d3e-8f4a-abcdef123456',
+                        'ip_address' => '127.0.0.1',
+                        'user_agent' => 'Mozilla/5.0',
+                        'last_seen_at' => '2026-12-13T12:30:00+00:00',
+                        'expires_at' => '2026-12-27T12:30:00+00:00',
+                    ]],
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('', name: 'sessions_list', methods: ['GET'])]
     public function list(#[CurrentUser] User $user): JsonResponse
     {
@@ -45,6 +66,14 @@ final class SessionController extends AbstractController
         return $this->json(['sessions' => $data]);
     }
 
+    #[OA\Delete(
+        summary: 'Revoke a specific session (owner or sessions:revoke_any)',
+        responses: [
+            new OA\Response(response: 204, description: 'Session revoked'),
+            new OA\Response(response: 403, description: 'Forbidden'),
+            new OA\Response(response: 404, description: 'Session not found'),
+        ],
+    )]
     #[Route('/{id}', name: 'sessions_revoke', methods: ['DELETE'])]
     public function revoke(string $id): JsonResponse
     {
@@ -59,6 +88,17 @@ final class SessionController extends AbstractController
         return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[OA\Delete(
+        summary: 'Revoke all active sessions for the authenticated user',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'All sessions revoked',
+                content: new OA\JsonContent(example: ['revoked_count' => 3]),
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('', name: 'sessions_revoke_all', methods: ['DELETE'])]
     public function revokeAll(#[CurrentUser] User $user): JsonResponse
     {

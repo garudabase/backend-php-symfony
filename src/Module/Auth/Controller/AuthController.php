@@ -12,6 +12,7 @@ use App\Module\Auth\Entity\User;
 use App\Module\Auth\Service\AuthService;
 use App\Module\Auth\Service\MfaService;
 use Doctrine\ORM\EntityManagerInterface;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
+#[OA\Tag(name: 'Auth')]
 #[Route('/api/v1/auth')]
 final class AuthController extends AbstractController
 {
@@ -32,6 +34,35 @@ final class AuthController extends AbstractController
     ) {
     }
 
+    #[OA\Post(
+        summary: 'Register a new user account',
+        security: [],
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'User created',
+                content: new OA\JsonContent(example: [
+                    'id' => '0193c5a0-1b2c-7d3e-8f4a-1234567890ab',
+                    'email' => 'user@garudabase.dev',
+                    'status' => 'active',
+                ]),
+            ),
+            new OA\Response(
+                response: 409,
+                description: 'Email already exists (RFC 9457)',
+                content: new OA\JsonContent(example: [
+                    'type' => 'https://garudabase.dev/errors/409',
+                    'title' => 'Conflict',
+                    'status' => 409,
+                    'detail' => 'An account with this email already exists.',
+                    'instance' => '/api/v1/auth/register',
+                    'trace_id' => '0193c5a0-1b2c-7d3e-8f4a-000000000001',
+                    'errors' => [],
+                ]),
+            ),
+            new OA\Response(response: 422, description: 'Validation failed (RFC 9457)'),
+        ],
+    )]
     #[Route('/register', name: 'auth_register', methods: ['POST'])]
     public function register(#[MapRequestPayload] RegisterRequest $dto): JsonResponse
     {
@@ -44,6 +75,25 @@ final class AuthController extends AbstractController
         ], Response::HTTP_CREATED);
     }
 
+    #[OA\Post(
+        summary: 'Authenticate and obtain JWT access + refresh tokens',
+        security: [],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Authenticated',
+                content: new OA\JsonContent(example: [
+                    'access_token' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...',
+                    'refresh_token' => '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+                    'token_type' => 'Bearer',
+                    'session_id' => '0193c5a0-9999-7d3e-8f4a-abcdef123456',
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Invalid credentials or MFA required (RFC 9457)'),
+            new OA\Response(response: 423, description: 'Account temporarily locked (RFC 9457)'),
+            new OA\Response(response: 429, description: 'Rate limit exceeded (RFC 9457)'),
+        ],
+    )]
     #[Route('/login', name: 'auth_login', methods: ['POST'])]
     public function login(#[MapRequestPayload] LoginRequest $dto, Request $request): JsonResponse
     {
@@ -58,12 +108,36 @@ final class AuthController extends AbstractController
         return $this->json($tokens);
     }
 
+    #[OA\Post(
+        summary: 'Rotate refresh token and issue a new JWT access token',
+        security: [],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Tokens rotated',
+                content: new OA\JsonContent(example: [
+                    'access_token' => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...',
+                    'refresh_token' => 'c775e7b757ede630cd0aa1113bd102661ab38829ca52a6422ab782862f268646',
+                    'token_type' => 'Bearer',
+                    'session_id' => '0193c5a0-9999-7d3e-8f4a-abcdef123456',
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Invalid, expired, or reused refresh token'),
+        ],
+    )]
     #[Route('/refresh', name: 'auth_refresh', methods: ['POST'])]
     public function refresh(#[MapRequestPayload] RefreshTokenRequest $dto): JsonResponse
     {
         return $this->json($this->authService->refresh($dto->refreshToken));
     }
 
+    #[OA\Post(
+        summary: 'Logout and revoke current session immediately',
+        responses: [
+            new OA\Response(response: 204, description: 'Logged out'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('/logout', name: 'auth_logout', methods: ['POST'])]
     public function logout(): JsonResponse
     {
@@ -75,6 +149,24 @@ final class AuthController extends AbstractController
         return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[OA\Get(
+        summary: 'Get authenticated user profile, roles, and permissions',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Current user profile',
+                content: new OA\JsonContent(example: [
+                    'id' => '0193c5a0-1b2c-7d3e-8f4a-1234567890ab',
+                    'email' => 'user@garudabase.dev',
+                    'status' => 'active',
+                    'mfa_enabled' => false,
+                    'roles' => ['ROLE_USER'],
+                    'permissions' => ['users:read'],
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('/me', name: 'auth_me', methods: ['GET'])]
     public function me(#[CurrentUser] User $user): JsonResponse
     {
@@ -88,6 +180,20 @@ final class AuthController extends AbstractController
         ]);
     }
 
+    #[OA\Post(
+        summary: 'Generate and enable TOTP MFA secret for current user',
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'MFA secret and provisioning URI',
+                content: new OA\JsonContent(example: [
+                    'secret' => 'JBSWY3DPEHPK3PXP',
+                    'provisioning_uri' => 'otpauth://totp/GarudaBase:user%40garudabase.dev?secret=JBSWY3DPEHPK3PXP&issuer=GarudaBase',
+                ]),
+            ),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('/mfa/setup', name: 'auth_mfa_setup', methods: ['POST'])]
     public function mfaSetup(#[CurrentUser] User $user): JsonResponse
     {
@@ -104,6 +210,22 @@ final class AuthController extends AbstractController
         ]);
     }
 
+    #[OA\Post(
+        summary: 'Verify a 6-digit TOTP MFA code',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(example: ['code' => '123456']),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'MFA code verified',
+                content: new OA\JsonContent(example: ['verified' => true]),
+            ),
+            new OA\Response(response: 400, description: 'Invalid MFA verification code'),
+            new OA\Response(response: 401, description: 'Unauthorized'),
+        ],
+    )]
     #[Route('/mfa/verify', name: 'auth_mfa_verify', methods: ['POST'])]
     public function mfaVerify(#[CurrentUser] User $user, Request $request): JsonResponse
     {
