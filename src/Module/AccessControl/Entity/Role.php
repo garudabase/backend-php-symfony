@@ -55,6 +55,11 @@ class Role
         return $this->description;
     }
 
+    public function setDescription(string $description): void
+    {
+        $this->description = $description;
+    }
+
     public function isSystem(): bool
     {
         return $this->isSystem;

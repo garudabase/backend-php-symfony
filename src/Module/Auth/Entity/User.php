@@ -236,6 +236,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         }
     }
 
+    public function removeRole(Role $role): void
+    {
+        if ($this->userRoles->removeElement($role)) {
+            $this->updatedAt = new \DateTimeImmutable();
+        }
+    }
+
     /**
      * @return list<string>
      */
