@@ -371,6 +371,70 @@ final class SecurityAndAuthFlowTest extends WebTestCase
         /** @var array{access_token: string} $finalUserTokens */
         $finalUserTokens = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
+        // Personal Access Token (API Key) + Idempotency-Key middleware
+        $idempotencyKey = 'idem_test_pat_12345678';
+        $patPayload = json_encode(['name' => 'CI Automation Key', 'expires_in_days' => 30], JSON_THROW_ON_ERROR);
+
+        $client->request('POST', '/api/v1/auth/tokens', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$finalUserTokens['access_token'],
+            'HTTP_IDEMPOTENCY_KEY' => $idempotencyKey,
+            'REMOTE_ADDR' => '10.0.0.22',
+        ], $patPayload);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        /** @var array{id: string, plain_token: string, token_prefix: string} $createdPat */
+        $createdPat = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith('gb_pat_', $createdPat['plain_token']);
+
+        // Idempotent replay with same payload & key returns exact cached response + header
+        $client->request('POST', '/api/v1/auth/tokens', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$finalUserTokens['access_token'],
+            'HTTP_IDEMPOTENCY_KEY' => $idempotencyKey,
+            'REMOTE_ADDR' => '10.0.0.22',
+        ], $patPayload);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('true', $client->getResponse()->headers->get('Idempotency-Replayed'));
+        /** @var array{id: string, plain_token: string} $replayedPat */
+        $replayedPat = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($createdPat['id'], $replayedPat['id']);
+
+        // Idempotency-Key reused with different payload -> 409 Conflict
+        $client->request('POST', '/api/v1/auth/tokens', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$finalUserTokens['access_token'],
+            'HTTP_IDEMPOTENCY_KEY' => $idempotencyKey,
+            'REMOTE_ADDR' => '10.0.0.22',
+        ], json_encode(['name' => 'Different Payload'], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        // Authenticate /api/v1/auth/me using X-Api-Key
+        $client->request('GET', '/api/v1/auth/me', [], [], [
+            'HTTP_X_API_KEY' => $createdPat['plain_token'],
+            'REMOTE_ADDR' => '10.0.0.23',
+        ]);
+        self::assertResponseIsSuccessful();
+
+        // List & revoke PAT
+        $client->request('GET', '/api/v1/auth/tokens', [], [], [
+            'HTTP_X_API_KEY' => $createdPat['plain_token'],
+            'REMOTE_ADDR' => '10.0.0.23',
+        ]);
+        self::assertResponseIsSuccessful();
+
+        $client->request('DELETE', '/api/v1/auth/tokens/'.$createdPat['id'], [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$finalUserTokens['access_token'],
+            'REMOTE_ADDR' => '10.0.0.22',
+        ]);
+        self::assertResponseIsSuccessful();
+
+        // Revoked PAT -> 401
+        $client->request('GET', '/api/v1/auth/me', [], [], [
+            'HTTP_X_API_KEY' => $createdPat['plain_token'],
+            'REMOTE_ADDR' => '10.0.0.23',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
         $client->request('DELETE', '/api/v1/auth/me', [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer '.$finalUserTokens['access_token'],
             'REMOTE_ADDR' => '10.0.0.22',
