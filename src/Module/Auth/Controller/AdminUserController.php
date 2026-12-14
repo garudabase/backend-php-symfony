@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Auth\Controller;
 
+use App\Module\AccessControl\Entity\Role;
+use App\Module\AuditLog\Service\AuditLogger;
 use App\Module\Auth\Entity\User;
 use App\Module\Auth\Service\AuthService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,8 +14,12 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[OA\Tag(name: 'Admin Users')]
@@ -23,6 +29,8 @@ final class AdminUserController extends AbstractController
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AuthService $authService,
+        private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly AuditLogger $auditLogger,
     ) {
     }
 
@@ -62,8 +70,12 @@ final class AdminUserController extends AbstractController
             'created_at' => $u->getCreatedAt()->format(\DateTimeInterface::ATOM),
         ], $users);
 
+        /** @var list<Role> $allRoles */
+        $allRoles = $this->entityManager->getRepository(Role::class)->findBy([], ['name' => 'ASC']);
+
         return $this->json([
             'users' => $data,
+            'available_roles' => array_map(static fn (Role $r): string => $r->getName(), $allRoles),
             'meta' => [
                 'page' => $page,
                 'per_page' => $perPage,
@@ -71,6 +83,139 @@ final class AdminUserController extends AbstractController
                 'total_pages' => max(1, (int) ceil($total / $perPage)),
             ],
         ]);
+    }
+
+    #[Route('', name: 'admin_users_create', methods: ['POST'])]
+    #[IsGranted('users:write')]
+    public function create(Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode($request->getContent(), true) ?: [];
+        $email = \is_string($payload['email'] ?? null) ? strtolower(trim($payload['email'])) : '';
+        $fullName = \is_string($payload['full_name'] ?? null) ? trim($payload['full_name']) : null;
+        $password = \is_string($payload['password'] ?? null) ? $payload['password'] : '';
+
+        if ('' === $email || false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new BadRequestHttpException('Valid email address is required.');
+        }
+
+        if (\strlen($password) < 12) {
+            throw new BadRequestHttpException('Password must be at least 12 characters.');
+        }
+
+        if (null !== $this->entityManager->getRepository(User::class)->findOneBy(['email' => $email])) {
+            throw new ConflictHttpException('User with this email already exists.');
+        }
+
+        $user = new User($email);
+        $user->setFullName('' !== ($fullName ?? '') ? $fullName : null);
+        $user->setPasswordHash($this->passwordHasher->hashPassword($user, $password));
+        $user->markEmailVerified();
+
+        if (\is_array($payload['roles'] ?? null)) {
+            foreach ($payload['roles'] as $roleName) {
+                if (!\is_string($roleName)) {
+                    continue;
+                }
+                $role = $this->entityManager->getRepository(Role::class)->findOneBy(['name' => $roleName]);
+                if ($role instanceof Role) {
+                    $user->addRole($role);
+                }
+            }
+        }
+
+        $this->entityManager->persist($user);
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('admin.user_created', 'user', $user->getId()->toRfc4122(), 'success', [
+            'email' => $user->getEmail(),
+            'roles' => $user->getRoles(),
+        ]);
+
+        return $this->json([
+            'id' => $user->getId()->toRfc4122(),
+            'email' => $user->getEmail(),
+            'full_name' => $user->getFullName(),
+            'status' => $user->getStatus(),
+            'roles' => $user->getRoles(),
+        ], Response::HTTP_CREATED);
+    }
+
+    #[Route('/{id}', name: 'admin_users_update', methods: ['PATCH'])]
+    #[IsGranted('users:write')]
+    public function update(string $id, Request $request, #[CurrentUser] User $actor): JsonResponse
+    {
+        $user = $this->findUserOrFail($id);
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode($request->getContent(), true) ?: [];
+
+        if (\array_key_exists('full_name', $payload)) {
+            $fn = \is_string($payload['full_name']) ? trim($payload['full_name']) : '';
+            $user->setFullName('' !== $fn ? $fn : null);
+        }
+
+        if (\is_string($payload['status'] ?? null)) {
+            $status = $payload['status'];
+            if (!\in_array($status, [User::STATUS_ACTIVE, User::STATUS_SUSPENDED], true)) {
+                throw new BadRequestHttpException('Status must be active or suspended.');
+            }
+            if ($user->getId()->equals($actor->getId()) && User::STATUS_SUSPENDED === $status) {
+                throw new BadRequestHttpException('You cannot suspend your own account.');
+            }
+            $user->setStatus($status);
+        }
+
+        if (\is_array($payload['roles'] ?? null)) {
+            foreach ($user->getUserRoles()->toArray() as $existingRole) {
+                $user->removeRole($existingRole);
+            }
+            foreach ($payload['roles'] as $roleName) {
+                if (!\is_string($roleName)) {
+                    continue;
+                }
+                $role = $this->entityManager->getRepository(Role::class)->findOneBy(['name' => $roleName]);
+                if ($role instanceof Role) {
+                    $user->addRole($role);
+                }
+            }
+        }
+
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('admin.user_updated', 'user', $user->getId()->toRfc4122(), 'success', [
+            'status' => $user->getStatus(),
+            'roles' => $user->getRoles(),
+        ]);
+
+        return $this->json([
+            'id' => $user->getId()->toRfc4122(),
+            'email' => $user->getEmail(),
+            'full_name' => $user->getFullName(),
+            'status' => $user->getStatus(),
+            'roles' => $user->getRoles(),
+        ]);
+    }
+
+    #[Route('/{id}', name: 'admin_users_delete', methods: ['DELETE'])]
+    #[IsGranted('users:write')]
+    public function delete(string $id, #[CurrentUser] User $actor): JsonResponse
+    {
+        $user = $this->findUserOrFail($id);
+        if ($user->getId()->equals($actor->getId())) {
+            throw new BadRequestHttpException('You cannot delete your own account.');
+        }
+
+        $targetId = $user->getId()->toRfc4122();
+        $targetEmail = $user->getEmail();
+
+        $this->entityManager->remove($user);
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('admin.user_deleted', 'user', $targetId, 'success', [
+            'email' => $targetEmail,
+        ]);
+
+        return $this->json(null, Response::HTTP_NO_CONTENT);
     }
 
     #[OA\Post(
