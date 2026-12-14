@@ -18,6 +18,8 @@ security:
             stateless: true
             provider: app_user_provider
             jwt: ~
+            custom_authenticators:
+                - App\Module\Auth\Security\ApiKeyAuthenticator
 
     access_control:
         - { path: ^/health/(live|ready)$, roles: PUBLIC_ACCESS }
